@@ -213,7 +213,7 @@ impl Dialog {
 #[derive(Clone)]
 enum EditKind {
     Weight(ProductId),
-    Line { key: LineKey, price: String, price_active: bool },
+    Line { key: LineKey, name: String, price: String, price_active: bool },
     Note(LineKey),
     Discount(Option<LineKey>, bool),
 }
@@ -442,7 +442,7 @@ impl App {
                 let key = self.draft.add_product(product, quantity_field(value)?, self.catalog.price_mode)?;
                 self.added(key);
             }
-            EditKind::Line { key, price, .. } => {
+            EditKind::Line { key, name, price, .. } => {
                 let product = self.draft.lines().iter().find(|line| line.key() == *key)
                     .ok_or("línea no disponible")?.product();
                 let override_net = if self.can(Capability::ChangePrice) {
@@ -453,6 +453,11 @@ impl App {
                     })
                 } else { None };
                 self.draft.edit_line(*key, quantity_field(value)?, override_net)?;
+                let current = self.draft.lines().iter().find(|line| line.key() == *key)
+                    .map(|line| line.product().name.as_str());
+                if current.is_some_and(|current| current != name.trim()) {
+                    self.draft.set_line_name(*key, name)?;
+                }
             }
             EditKind::Note(key) => self.draft.set_note(*key, Some(value))?,
             EditKind::Discount(line, percent) => {

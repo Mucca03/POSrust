@@ -295,6 +295,30 @@ fn editar_precio_con_teclado_tactil_no_cambia_el_catalogo() {
 }
 
 #[test]
+fn renombrar_linea_imprime_el_nombre_nuevo_sin_tocar_el_catalogo() {
+    let (_dir, ctx, mut app) = fixture();
+    let size = egui::vec2(820.0, 600.0);
+    app.add_product("unit".into());
+    let key = app.draft.lines()[0].key();
+    let original = app.draft.lines()[0].product().name.clone();
+    let qty = app.draft.lines()[0].quantity().to_plain_string();
+    let price = product_price_with_tax(app.draft.lines()[0].product()).to_plain_string();
+    let kind = EditKind::Line { key, name: "Combo del día".into(), price, price_active: false };
+    app.apply_edit(&kind, &qty).unwrap();
+    assert_eq!(app.draft.lines()[0].product().name, "Combo del día");
+
+    let mut payments = Payments::new();
+    payments.add(Payment::cash(Money::from_pesos(1000), Money::from_pesos(1000)).unwrap());
+    app.commit_sale(&payments).unwrap();
+
+    let sale = pos_store::last_sale(&app.conn).unwrap().unwrap();
+    assert_eq!(sale.lines[0].name, "Combo del día");
+    // El catálogo conserva el nombre original.
+    assert_eq!(app.catalog.product_by_code("123456").unwrap().name, original);
+    let _ = render(&ctx, &mut app, size, vec![]);
+}
+
+#[test]
 fn confirmacion_eliminar_no_toca_la_venta_hasta_el_si() {
     let (_dir, ctx, mut app) = fixture();
     let size = egui::vec2(820.0, 600.0);

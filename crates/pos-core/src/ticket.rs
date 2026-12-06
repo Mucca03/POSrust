@@ -10,6 +10,7 @@ use crate::quantity::Qty;
 use crate::rate::Rate;
 
 const MAX_NOTE_CHARS: usize = 80;
+const MAX_NAME_CHARS: usize = 128;
 
 /// Descuento porcentual o de importe fijo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -301,6 +302,21 @@ impl TicketDraft {
             (line.quantity, line.product.unit_price_net, line.original_unit_price_net) = old;
             return Err(error);
         }
+        Ok(())
+    }
+
+    /// Cambia el nombre de una línea solo para esta venta. No toca el catálogo;
+    /// el nombre viaja en los atributos del ticket y aparece en la tirilla.
+    pub fn set_line_name(&mut self, key: LineKey, name: &str) -> Result<(), CoreError> {
+        let index = self.index_of(key)?;
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(CoreError::EmptyName);
+        }
+        if trimmed.chars().count() > MAX_NAME_CHARS {
+            return Err(CoreError::TextTooLong { max: MAX_NAME_CHARS });
+        }
+        self.lines[index].product.name = trimmed.to_owned();
         Ok(())
     }
 
@@ -814,6 +830,22 @@ mod tests {
         let totals = draft.totals().unwrap();
         assert_eq!(totals.total, Money::from_pesos(3_910));
         assert_eq!(draft.lines()[0].quantity().format(SaleUnit::Kilogram), "0,850 kg");
+    }
+
+    #[test]
+    fn renombrar_linea_solo_afecta_la_venta_y_viaja_en_los_atributos() {
+        let mut draft = TicketDraft::new();
+        let p = product("p1", 4_600, "0", SaleUnit::Unit);
+        let key = add(&mut draft, &p, Qty::one());
+        draft.set_line_name(key, "  Combo del día  ").unwrap();
+        assert_eq!(draft.lines()[0].product().name, "Combo del día");
+        assert_eq!(draft.set_line_name(key, "   "), Err(CoreError::EmptyName));
+
+        let totals = draft.totals().unwrap();
+        let sale_lines = draft.sale_lines_for(&totals);
+        let product_line = sale_lines.iter().find(|l| l.kind.is_product()).unwrap();
+        assert_eq!(product_line.name, "Combo del día");
+        assert_eq!(product_line.attributes.get("product.name").map(String::as_str), Some("Combo del día"));
     }
 
     #[test]

@@ -52,6 +52,9 @@ pub enum CoreError {
     #[error("el texto supera el máximo de {max} caracteres")]
     TextTooLong { max: usize },
 
+    #[error("el nombre no puede quedar vacío")]
+    EmptyName,
+
     #[error("movimiento de stock inválido: {0}")]
     InvalidStockMovement(String),
 

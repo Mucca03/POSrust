@@ -551,6 +551,7 @@ impl App {
             } else {
                 Dialog::Edit(EditKind::Line {
                     key: line.key(),
+                    name: line.product().name.clone(),
                     price: product_price_with_tax(line.product()).to_plain_string(),
                     price_active: false,
                 }, line.quantity().to_plain_string())
@@ -953,9 +954,12 @@ impl App {
         } else {
             return Intent::Dismiss;
         };
-        let mut editable = match kind {
-            EditKind::Line { price, price_active, .. } if self.can(Capability::ChangePrice) => Some((price, price_active)),
-            _ => None,
+        let change_price = self.can(Capability::ChangePrice);
+        let (mut name_edit, mut editable) = match kind {
+            EditKind::Line { name, price, price_active, .. } => {
+                (Some(name), change_price.then_some((price, price_active)))
+            }
+            _ => (None, None),
         };
         classic::title(ui, heading);
         let width = ui.available_width();
@@ -964,7 +968,13 @@ impl App {
         ui.horizontal_top(|ui| {
             let left = width - pad - ui.spacing().item_spacing.x;
             ui.allocate_ui_with_layout(egui::vec2(left, 1.0), Layout::top_down(Align::Min), |ui| {
-                ui.add(egui::Label::new(RichText::new(product.name.trim()).strong()).truncate());
+                if let Some(name) = name_edit.as_mut() {
+                    ui.label("Nombre en la venta");
+                    ui.add(TextEdit::singleline(*name).id_salt("line-name").desired_width(left - 8.0).char_limit(128));
+                    ui.weak("Solo cambia esta venta y la tirilla; el catálogo no se modifica.");
+                } else {
+                    ui.add(egui::Label::new(RichText::new(product.name.trim()).strong()).truncate());
+                }
                 ui.add_space(8.0);
                 let input = ui.horizontal(|ui| {
                     ui.label(if product.unit.is_weighted() { "Peso en kg" } else { "Unidades" });
