@@ -425,7 +425,7 @@ impl ProductsForm {
                 ui.horizontal(|ui| {
                     ui.selectable_value(&mut self.show_stock, false, "General");
                     if ui.add_enabled(self.editing.is_none() && selected.is_some(),
-                        Button::new("Stock").selected(self.show_stock)).clicked() { self.show_stock = true; }
+                        Button::new("Existencias").selected(self.show_stock)).clicked() { self.show_stock = true; }
                     if let Some((id, _)) = &self.editing {
                         ui.weak(if id.is_some() { "Editando registro" } else { "Nuevo registro" });
                     }

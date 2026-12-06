@@ -13,9 +13,9 @@ const TICKET_COLUMNS: [(&str, f32); 6] = [
 impl Dialog {
     fn page_title(&self) -> Option<&'static str> {
         match self {
-            Self::Lookup(..) => Some("Edit Sales"),
-            Self::Cash(..) => Some("Payments"),
-            Self::Close(_) => Some("Close Cash"),
+            Self::Lookup(..) => Some("Editar ventas"),
+            Self::Cash(..) => Some("Pagos"),
+            Self::Close(_) => Some("Cerrar caja"),
             Self::Menu(menu) => Some(menu.title()),
             _ => None,
         }
@@ -276,7 +276,7 @@ impl App {
                         let price = format!("{}{unit}", product.list_price.format_cop_exact());
                         let (rect, item) = ui.allocate_exact_size(egui::vec2(width, 63.0), Sense::click());
                         item.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), product.name.trim()));
-                        let fill = if item.hovered() { classic::SELECTED } else { Color32::from_gray(250) };
+                        let fill = if item.hovered() { classic::SELECTED } else { classic::STRIPE };
                         ui.painter().rect(rect, 2.0, fill, egui::Stroke::new(1.0_f32, classic::BORDER));
                         classic::product_name(ui, rect, product.name.trim());
                         classic::cell(ui, rect.left() + 4.0, rect.bottom() - 23.0, rect.width() - 8.0, 21.0,
@@ -613,7 +613,7 @@ impl App {
 
     fn render_page(&mut self, ui: &mut Ui, title: &'static str) {
         let Some(mut dialog) = self.dialog.take() else { return };
-        let stock_subpage = matches!(title, "Products" | "Stock Management" | "Inventory Current");
+        let stock_subpage = matches!(title, "Productos" | "Gestión de inventario" | "Existencias actuales");
         if press_once(ui.ctx(), Key::F10) {
             self.menu_open = !self.menu_open;
             ui.ctx().request_repaint();
@@ -621,7 +621,7 @@ impl App {
         let back = ui.horizontal(|ui| {
             ui.label(RichText::new(title).strong().color(classic::BLUE));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui|
-                ui.button(if stock_subpage { "Volver a Stock" } else { "Volver a Sales" }).clicked()
+                ui.button(if stock_subpage { "Volver a Inventario" } else { "Volver a Ventas" }).clicked()
             ).inner
         }).inner;
         ui.separator();
@@ -636,15 +636,15 @@ impl App {
                 return;
             }
             Intent::Dismiss
-        } else if title == "Products" {
+        } else if title == "Productos" {
             ui.set_max_width(1400.0);
             self.form_contents(ui, &mut dialog)
         } else {
             ScrollArea::vertical().id_salt(title).show(ui, |ui| {
                 ui.set_max_width(match dialog {
                     Dialog::Cash(..) | Dialog::Lookup(..) => 1600.0,
-                     Dialog::Menu(_) if matches!(title, "Stock" | "Close Cash" | "Tools") => 1400.0,
-                      Dialog::Menu(_) if matches!(title, "Printers" | "Configuration") => 980.0,
+                     Dialog::Menu(_) if matches!(title, "Inventario" | "Cerrar caja" | "Herramientas") => 1400.0,
+                      Dialog::Menu(_) if matches!(title, "Impresoras" | "Configuración") => 980.0,
                     Dialog::Close(_) => 1200.0,
                     _ => 480.0,
                 });

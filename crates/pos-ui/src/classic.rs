@@ -1,45 +1,63 @@
 //! Apariencia de escritorio clásica, sin imágenes ni dependencias adicionales.
+//!
+//! La paleta sigue los tokens de diseño de Asty (fondo lavanda muy claro,
+//! superficies blancas, acento magenta/rosa y bordes suaves) manteniendo el
+//! mismo layout y los mismos controles del POS.
 use eframe::egui::{
     self, Align, Button, Color32, Frame, Label, Layout, Pos2, Rect, RichText, Sense, Stroke,
     Ui, Vec2,
 };
 
-pub(crate) const PANEL: Color32 = Color32::from_rgb(220, 222, 223);
-pub(crate) const DESK: Color32 = Color32::from_rgb(240, 241, 242);
-pub(crate) const BORDER: Color32 = Color32::from_rgb(190, 192, 193);
-pub(crate) const BLUE: Color32 = Color32::from_rgb(0, 111, 146);
-pub(crate) const CYAN: Color32 = Color32::from_rgb(0, 163, 209);
-pub(crate) const SELECTED: Color32 = Color32::from_rgb(202, 232, 240);
-pub(crate) const STRIPE: Color32 = Color32::from_rgb(233, 236, 238);
+// Tokens Asta (tema claro "base").
+pub(crate) const PANEL: Color32 = Color32::from_rgb(255, 255, 255); // --color-surface
+pub(crate) const DESK: Color32 = Color32::from_rgb(251, 247, 251); // --color-bg
+pub(crate) const BORDER: Color32 = Color32::from_rgb(236, 228, 239); // --color-border
+pub(crate) const BORDER_STRONG: Color32 = Color32::from_rgb(217, 207, 223); // --color-border-strong
+pub(crate) const BLUE: Color32 = Color32::from_rgb(190, 24, 93); // --color-primary (acento principal)
+pub(crate) const CYAN: Color32 = Color32::from_rgb(219, 39, 119); // --color-accent (iconos/realces)
+pub(crate) const SELECTED: Color32 = Color32::from_rgb(251, 207, 232); // --color-selection
+pub(crate) const STRIPE: Color32 = Color32::from_rgb(250, 245, 251); // --color-surface-subtle
 
 pub(crate) fn style() -> egui::Style {
     let mut style = egui::Style { visuals: egui::Visuals::light(), ..Default::default() };
     style.spacing.item_spacing = egui::vec2(5.0, 5.0);
     style.spacing.interact_size.y = 28.0;
     style.visuals.panel_fill = DESK;
-    style.visuals.window_fill = DESK;
-    style.visuals.window_rounding = 3.0.into();
+    style.visuals.window_fill = PANEL;
+    style.visuals.window_rounding = 6.0.into();
     style.visuals.extreme_bg_color = Color32::WHITE;
+    style.visuals.override_text_color = Some(Color32::from_rgb(42, 34, 51)); // --color-text
+    style.visuals.hyperlink_color = BLUE;
     style.visuals.selection.bg_fill = SELECTED;
     style.visuals.selection.stroke = Stroke::new(1.0_f32, BLUE);
+    style.visuals.window_shadow = egui::epaint::Shadow {
+        offset: egui::vec2(0.0, 4.0),
+        blur: 18.0,
+        spread: 0.0,
+        color: Color32::from_black_alpha(24),
+    };
     for widgets in [&mut style.visuals.widgets.inactive, &mut style.visuals.widgets.hovered,
         &mut style.visuals.widgets.active, &mut style.visuals.widgets.open,
         &mut style.visuals.widgets.noninteractive]
     {
-        widgets.rounding = 2.0.into();
+        widgets.rounding = 6.0.into();
         widgets.bg_stroke = Stroke::new(1.0_f32, BORDER);
     }
-    style.visuals.widgets.inactive.weak_bg_fill = Color32::from_gray(252);
-    style.visuals.widgets.hovered.weak_bg_fill = SELECTED;
+    style.visuals.widgets.inactive.weak_bg_fill = Color32::WHITE;
+    style.visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER_STRONG);
+    style.visuals.widgets.hovered.weak_bg_fill = Color32::from_rgb(246, 238, 248); // --color-surface-hover
+    style.visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, BLUE);
+    style.visuals.widgets.active.weak_bg_fill = SELECTED;
+    style.visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, BLUE);
     style
 }
 
 pub(crate) fn panel(fill: Color32) -> Frame {
-    Frame::none().fill(fill).stroke(Stroke::new(1.0_f32, BORDER)).inner_margin(5.0)
+    Frame::none().fill(fill).stroke(Stroke::new(1.0_f32, BORDER)).rounding(6.0).inner_margin(5.0)
 }
 
 pub(crate) fn title(ui: &mut Ui, title: &str) {
-    Frame::none().fill(BLUE).inner_margin(egui::Margin::symmetric(8.0, 4.0)).show(ui, |ui| {
+    Frame::none().fill(BLUE).rounding(6.0).inner_margin(egui::Margin::symmetric(8.0, 4.0)).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
         ui.label(RichText::new(title).strong().color(Color32::WHITE));
     });
@@ -54,7 +72,8 @@ pub(crate) fn readout(ui: &mut Ui, label: &str, value: String, width: f32, prima
         let text = RichText::new(&value).size(size).color(BLUE);
         Frame::none()
             .fill(if primary { SELECTED } else { Color32::WHITE })
-            .stroke(Stroke::new(1.0_f32, BORDER))
+            .stroke(Stroke::new(1.0_f32, if primary { BLUE } else { BORDER }))
+            .rounding(5.0)
             .inner_margin(2.0)
             .show(ui, |ui| {
                 ui.add_sized([width - 6.0, 23.0], Label::new(text).truncate().halign(Align::Center))

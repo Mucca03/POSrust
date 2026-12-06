@@ -16,22 +16,22 @@ enum Section {
 }
 
 const REGISTER: &[(Section, &str, Icon)] = &[
-    (Section::Sales, "Sales", Icon::Cart),
-    (Section::EditSales, "Edit Sales", Icon::Edit),
-    (Section::Payments, "Payments", Icon::Payments),
-    (Section::CloseCash, "Close Cash", Icon::Calculator),
+    (Section::Sales, "Ventas", Icon::Cart),
+    (Section::EditSales, "Editar ventas", Icon::Edit),
+    (Section::Payments, "Pagos", Icon::Payments),
+    (Section::CloseCash, "Cerrar caja", Icon::Calculator),
 ];
 const ADMINISTRATION: &[(Section, &str, Icon)] = &[
-    (Section::Stock, "Stock", Icon::Stock),
-    (Section::Maintenance, "Maintenance", Icon::Maintenance),
+    (Section::Stock, "Inventario", Icon::Stock),
+    (Section::Maintenance, "Mantenimiento", Icon::Maintenance),
 ];
 const UTILITIES: &[(Section, &str, Icon)] = &[
-    (Section::Tools, "Tools", Icon::Tools),
-    (Section::Printers, "Printers", Icon::Print),
+    (Section::Tools, "Herramientas", Icon::Tools),
+    (Section::Printers, "Impresoras", Icon::Print),
 ];
 const SYSTEM: &[(Section, &str, Icon)] = &[
-    (Section::Configuration, "Configuration", Icon::Maintenance),
-    (Section::Logout, "Logout", Icon::Logout),
+    (Section::Configuration, "Configuración", Icon::Maintenance),
+    (Section::Logout, "Cerrar sesión", Icon::Logout),
 ];
 
 pub(super) enum MenuDialog {
@@ -49,15 +49,15 @@ pub(super) enum MenuDialog {
 impl MenuDialog {
     pub(super) fn title(&self) -> &'static str {
         match self {
-            Self::Stock => "Stock",
-            Self::Products(_) => "Products",
-            Self::StockEntry(_) => "Stock Management",
-            Self::Inventory(_) => "Inventory Current",
-            Self::Maintenance => "Maintenance",
-            Self::Tools(_) => "Tools",
-            Self::Configuration(_) => "Configuration",
-            Self::Printers(_) => "Printers",
-            Self::ClosedCash => "Close Cash",
+            Self::Stock => "Inventario",
+            Self::Products(_) => "Productos",
+            Self::StockEntry(_) => "Gestión de inventario",
+            Self::Inventory(_) => "Existencias actuales",
+            Self::Maintenance => "Mantenimiento",
+            Self::Tools(_) => "Herramientas",
+            Self::Configuration(_) => "Configuración",
+            Self::Printers(_) => "Impresoras",
+            Self::ClosedCash => "Cerrar caja",
         }
     }
 }
@@ -97,8 +97,8 @@ impl App {
                         ui.scope_builder(egui::UiBuilder::new().max_rect(panel_rect), |ui| {
                             ScrollArea::vertical().id_salt("side-menu-scroll").show(ui, |ui| {
                                 for (group, rows) in [
-                                    ("Register", REGISTER), ("Administration", ADMINISTRATION),
-                                    ("Utilities", UTILITIES), ("System", SYSTEM),
+                                    ("Caja", REGISTER), ("Administración", ADMINISTRATION),
+                                    ("Utilidades", UTILITIES), ("Sistema", SYSTEM),
                                 ] {
                                     if !rows.iter().any(|(section, _, _)| self.menu_allowed(*section)) { continue; }
                                     menu_group(ui, group, |ui| {
@@ -211,24 +211,24 @@ impl App {
             MenuDialog::Stock => {
                 let w = (ui.available_width() * 0.25).clamp(148.0, 295.0);
                 ui.add_space(14.0);
-                ui.strong("Manage");
+                ui.strong("Gestión");
                 ui.separator();
                 let mut next = None;
                 ui.horizontal_wrapped(|ui| {
                     if classic::icon_button(ui, Icon::Stock, egui::vec2(w, 88.0), true,
-                        "Buscar, crear y editar productos", Some("Products")).clicked() {
+                        "Buscar, crear y editar productos", Some("Productos")).clicked() {
                         next = Some(MenuDialog::Products(Box::new(products::ProductsForm::new(&self.catalog))));
                     }
                     if classic::icon_button(ui, Icon::Drawer, egui::vec2(w, 88.0), true,
-                        "Registrar entradas de inventario", Some("Stock Management")).clicked() {
+                        "Registrar entradas de inventario", Some("Gestión de inventario")).clicked() {
                         next = Some(MenuDialog::StockEntry(StockForm::default()));
                     }
                 });
                 ui.add_space(23.0);
-                ui.strong("Reports");
+                ui.strong("Reportes");
                 ui.separator();
                 if classic::icon_button(ui, Icon::Note, egui::vec2(w, 88.0), true,
-                    "Consultar existencias", Some("Inventory Current")).clicked() {
+                    "Consultar existencias", Some("Existencias actuales")).clicked() {
                     next = Some(MenuDialog::Inventory(StockForm::default()));
                 }
                 if let Some(next) = next {

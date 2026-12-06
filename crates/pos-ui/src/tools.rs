@@ -20,33 +20,33 @@ pub(super) struct ToolTiles {
 enum Tool { File(ImportKind), Scanner, Archive, Transfer, Report(LogKind) }
 
 const IMPORTS: &[(Tool, &str, Icon)] = &[
-    (Tool::File(ImportKind::Products), "Products CSV File", Icon::Stock),
-    (Tool::Scanner, "Products Scanner Import", Icon::Search),
-    (Tool::File(ImportKind::Customers), "Customers CSV File", Icon::Note),
-    (Tool::Archive, "Clear Import Log", Icon::Delete),
-    (Tool::Transfer, "Transfer Database", Icon::Tools),
+    (Tool::File(ImportKind::Products), "Productos (CSV)", Icon::Stock),
+    (Tool::Scanner, "Importar con lector", Icon::Search),
+    (Tool::File(ImportKind::Customers), "Clientes (CSV)", Icon::Note),
+    (Tool::Archive, "Limpiar registro de importación", Icon::Delete),
+    (Tool::Transfer, "Transferir base de datos", Icon::Tools),
 ];
 const REPORTS: &[(Tool, &str, Icon)] = &[
-    (Tool::Report(LogKind::Added), "Products Added", Icon::Stock),
-    (Tool::Report(LogKind::Price), "Product Price Changes", Icon::Edit),
-    (Tool::Report(LogKind::Stock), "Stock Qty Update", Icon::Drawer),
-    (Tool::Report(LogKind::Category), "Invalid Category", Icon::Search),
-    (Tool::Report(LogKind::Missing), "Missing Data / Bad Prices", Icon::Note),
-    (Tool::Report(LogKind::Duplicate), "Invalid / Duplicates", Icon::Delete),
-    (Tool::Report(LogKind::Customer), "Customers Added", Icon::Note),
+    (Tool::Report(LogKind::Added), "Productos agregados", Icon::Stock),
+    (Tool::Report(LogKind::Price), "Cambios de precio", Icon::Edit),
+    (Tool::Report(LogKind::Stock), "Ajustes de existencias", Icon::Drawer),
+    (Tool::Report(LogKind::Category), "Categoría inválida", Icon::Search),
+    (Tool::Report(LogKind::Missing), "Datos faltantes / precios erróneos", Icon::Note),
+    (Tool::Report(LogKind::Duplicate), "Inválidos / duplicados", Icon::Delete),
+    (Tool::Report(LogKind::Customer), "Clientes agregados", Icon::Note),
 ];
 
 impl ToolTiles {
     pub(super) fn show(&mut self, app: &mut App, ui: &mut Ui) -> Result<bool, Box<dyn Error>> {
         if let Some(tool) = self.panel {
-            if ui.button("← Volver a Tools").clicked() {
+            if ui.button("← Volver a Herramientas").clicked() {
                 *self = Self::default();
                 app.dialog_error = None;
                 return Ok(true);
             }
             ui.separator();
             let title = IMPORTS.iter().chain(REPORTS).find(|(item, _, _)| *item == tool)
-                .map_or("Tools", |(_, title, _)| *title);
+                .map_or("Herramientas", |(_, title, _)| *title);
             ui.heading(title);
             match tool {
                 Tool::File(kind) => self.file_panel(app, ui, kind)?,
@@ -92,7 +92,7 @@ impl ToolTiles {
         let backoffice = app.can(Capability::Backoffice);
         let settings = app.can(Capability::Settings);
         let reports = app.can(Capability::Reports);
-        for (label, actions) in [("CSV Import", IMPORTS), ("CSV Import Reports", REPORTS)] {
+        for (label, actions) in [("Importar CSV", IMPORTS), ("Reportes de importación", REPORTS)] {
             ui.strong(label);
             ui.separator();
             ui.horizontal_wrapped(|ui| {

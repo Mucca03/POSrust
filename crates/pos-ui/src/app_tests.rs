@@ -316,10 +316,10 @@ fn stock_products_busca_crea_y_deja_el_producto_disponible_en_ventas() {
     let size = egui::vec2(1100.0, 730.0);
     render(&ctx, &mut app, size, vec![key(Key::F10, true)]);
     let output = render(&ctx, &mut app, size, vec![key(Key::F10, false)]);
-    click(&ctx, &mut app, size, text_rect(&output, "Stock").center());
+    click(&ctx, &mut app, size, text_rect(&output, "Inventario").center());
     let output = render(&ctx, &mut app, size, vec![]);
-    let products = text_rect(&output, "     Products");
-    assert!(text_rect(&output, "Manage").bottom() < products.top());
+    let products = text_rect(&output, "     Productos");
+    assert!(text_rect(&output, "Gestión").bottom() < products.top());
     click(&ctx, &mut app, size, products.center());
     render(&ctx, &mut app, size, vec![]);
     render(&ctx, &mut app, size, vec![Event::Text("cafe".into()), key(Key::Enter, true)]);
@@ -422,11 +422,11 @@ fn tools_previsualiza_importacion_y_no_guarda_hasta_confirmar() {
     let size = egui::vec2(1100.0, 730.0);
     render(&ctx, &mut app, size, vec![key(Key::F10, true)]);
     let output = render(&ctx, &mut app, size, vec![key(Key::F10, false)]);
-    click(&ctx, &mut app, size, text_rect(&output, "Tools").center());
+    click(&ctx, &mut app, size, text_rect(&output, "Herramientas").center());
     let output = render(&ctx, &mut app, size, vec![]);
-    assert!(text_rect(&output, "CSV Import").is_positive());
-    assert!(text_rect(&output, "CSV Import Reports").is_positive());
-    click(&ctx, &mut app, size, text_rect(&output, "     Products CSV File").center());
+    assert!(text_rect(&output, "Importar CSV").is_positive());
+    assert!(text_rect(&output, "Reportes de importación").is_positive());
+    click(&ctx, &mut app, size, text_rect(&output, "     Productos (CSV)").center());
     render(&ctx, &mut app, size, vec![]);
     render(&ctx, &mut app, size, vec![Event::Text(csv.to_string_lossy().into_owned())]);
     let output = render(&ctx, &mut app, size, vec![]);
@@ -446,24 +446,24 @@ fn menu_lateral_agrupa_las_secciones_y_respeta_los_permisos() {
     let output = render(&ctx, &mut app, size, vec![key(Key::F10, false)]);
     assert!(app.menu_open);
     let mut last = 0.0;
-    for label in ["Register", "Sales", "Edit Sales", "Payments", "Close Cash", "Administration", "Stock",
-        "Maintenance", "Utilities", "Tools", "Printers", "System", "Configuration", "Logout"]
+    for label in ["Caja", "Ventas", "Editar ventas", "Pagos", "Cerrar caja", "Administración", "Inventario",
+        "Mantenimiento", "Utilidades", "Herramientas", "Impresoras", "Sistema", "Configuración", "Cerrar sesión"]
     {
         let rect = text_rect(&output, label);
         assert!(rect.top() > last && rect.right() < 180.0, "{label}: {rect:?}, last {last}");
         last = rect.top();
     }
-    click(&ctx, &mut app, size, text_rect(&output, "Payments").center());
+    click(&ctx, &mut app, size, text_rect(&output, "Pagos").center());
     assert!(matches!(app.dialog, Some(Dialog::Cash(CashDirection::In, _, _))));
     assert!(!app.menu_open);
     let output = render(&ctx, &mut app, size, vec![]);
-    assert!(text_rect(&output, "Payments").left() < 100.0);
+    assert!(text_rect(&output, "Pagos").left() < 100.0);
     assert!(text_rect(&output, "CE").left() > text_rect(&output, "Motivo").right());
     click(&ctx, &mut app, size, text_rect(&output, "Salida de caja").center());
     assert!(matches!(app.dialog, Some(Dialog::Cash(CashDirection::Out, _, _))));
     render(&ctx, &mut app, size, vec![key(Key::F10, true)]);
     let output = render(&ctx, &mut app, size, vec![key(Key::F10, false)]);
-    click(&ctx, &mut app, size, text_rect(&output, "Sales").center());
+    click(&ctx, &mut app, size, text_rect(&output, "Ventas").center());
     assert!(app.dialog.is_none());
     assert!(app.draft.is_empty());
     assert_eq!(app.conn.query_row("SELECT COUNT(*) FROM payments", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
@@ -471,12 +471,12 @@ fn menu_lateral_agrupa_las_secciones_y_respeta_los_permisos() {
     app.user.as_mut().unwrap().role = pos_core::RoleKind::Employee;
     app.menu_open = true;
     let output = render(&ctx, &mut app, size, vec![]);
-    for disabled in ["Payments", "Close Cash", "Stock", "Maintenance", "Tools", "Configuration", "Printers"] {
+    for disabled in ["Pagos", "Cerrar caja", "Inventario", "Mantenimiento", "Herramientas", "Configuración", "Impresoras"] {
         assert!(!output.shapes.iter().any(|item| matches!(&item.shape,
             Shape::Text(text) if text.galley.text() == disabled)), "{disabled} visible sin permiso");
     }
-    assert!(text_rect(&output, "Edit Sales").is_positive());
-    assert!(text_rect(&output, "Logout").is_positive());
+    assert!(text_rect(&output, "Editar ventas").is_positive());
+    assert!(text_rect(&output, "Cerrar sesión").is_positive());
 }
 
 #[test]
@@ -485,7 +485,7 @@ fn utilities_printers_configura_recibo_e_imprime_muestra_y_venta_sin_pulso() {
     let size = egui::vec2(820.0, 600.0);
     render(&ctx, &mut app, size, vec![key(Key::F10, true)]);
     let output = render(&ctx, &mut app, size, vec![key(Key::F10, false)]);
-    click(&ctx, &mut app, size, text_rect(&output, "Printers").center());
+    click(&ctx, &mut app, size, text_rect(&output, "Impresoras").center());
 
     let output = render(&ctx, &mut app, size, vec![]);
     let destination_label = text_rect(&output, "Destino (vacío = guardar a archivo)");
@@ -688,7 +688,7 @@ fn configuration_guarda_marca_permite_probar_lector_y_verifica_sqlite() {
     let size = egui::vec2(1100.0, 850.0);
     render(&ctx, &mut app, size, vec![key(Key::F10, true)]);
     let output = render(&ctx, &mut app, size, vec![key(Key::F10, false)]);
-    click(&ctx, &mut app, size, text_rect(&output, "Configuration").center());
+    click(&ctx, &mut app, size, text_rect(&output, "Configuración").center());
 
     let output = render(&ctx, &mut app, size, vec![]);
     let field_pos = |output: &FullOutput, label| text_rect(output, label).left_bottom() + Vec2::new(15.0, 13.0);
@@ -710,7 +710,7 @@ fn configuration_guarda_marca_permite_probar_lector_y_verifica_sqlite() {
     app.login("0").unwrap();
     render(&ctx, &mut app, size, vec![key(Key::F10, true)]);
     let output = render(&ctx, &mut app, size, vec![key(Key::F10, false)]);
-    click(&ctx, &mut app, size, text_rect(&output, "Configuration").center());
+    click(&ctx, &mut app, size, text_rect(&output, "Configuración").center());
     let output = render(&ctx, &mut app, size, vec![]);
     click(&ctx, &mut app, size, text_rect(&output, "Peripherals").center());
     let output = render(&ctx, &mut app, size, vec![]);
