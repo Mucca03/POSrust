@@ -36,6 +36,11 @@ pub(crate) struct CheckoutForm {
     reference: String,
     error: Option<String>,
     focus_amount: bool,
+    /// Falso hasta que el primer frame rellena "Recibido" con el total.
+    prefilled: bool,
+    /// Verdadero mientras el valor rellenado siga intacto: la primera tecla
+    /// numérica debe reemplazarlo en lugar de añadirse al final.
+    prefilled_intact: bool,
 }
 
 impl Default for CheckoutForm {
@@ -47,6 +52,8 @@ impl Default for CheckoutForm {
             reference: String::new(),
             error: None,
             focus_amount: true,
+            prefilled: false,
+            prefilled_intact: false,
         }
     }
 }
@@ -98,6 +105,21 @@ impl CheckoutForm {
 
     pub fn show(&mut self, ui: &mut Ui, draft: &TicketDraft) -> CheckoutAction {
         classic::title(ui, "Cobrar ticket · COP");
+        // Al abrir, "Recibido" trae el total exacto como valor por defecto.
+        // Así una sola tecla Enter cobra con pago exacto; si el cliente dio
+        // otra cantidad, basta teclear el número y reemplaza el valor.
+        if !self.prefilled {
+            self.prefilled = true;
+            if self.method.is_cash() {
+                if let Ok(total) = self.candidate_total(draft) {
+                    let due = total - self.payments.total_paid();
+                    if due.is_positive() {
+                        self.amount = due.to_plain_string();
+                        self.prefilled_intact = true;
+                    }
+                }
+            }
+        }
         let split = ui.available_width();
         let side = 125.0;
         let pad = (split * 0.37).clamp(210.0, 276.0);
@@ -166,9 +188,15 @@ impl CheckoutForm {
                     .horizontal_align(Align::RIGHT).desired_width(pad - 8.0).char_limit(20));
                 if std::mem::take(&mut self.focus_amount) && has_due {
                     response.request_focus();
+                    // Si el valor viene rellenado, selecciónalo entero: la
+                    // primera tecla lo reemplaza en vez de agregarse al final.
+                    if self.prefilled_intact {
+                        select_all(ui, response.id, self.amount.chars().count());
+                    }
                 }
                 if response.changed() {
                     self.error = None;
+                    self.prefilled_intact = false;
                     ui.ctx().request_repaint();
                 }
                 enter = has_due && response.lost_focus() && first_enter(ui);
@@ -183,10 +211,15 @@ impl CheckoutForm {
         ui.horizontal(|ui| {
             let exact = ui.add_enabled(due.is_positive(), Button::new("Agregar exacto").min_size(egui::vec2(110.0, 36.0))).clicked();
             ui.weak("Tirilla manual · Último pago");
+            let mut commit_now = false;
             if exact || add || enter {
                 self.error = self.add(draft, exact).err().map(|error| error.to_string());
-                focus_confirm = self.error.is_none() && draft.checkout(&self.payments).is_ok();
-                self.focus_amount = !focus_confirm;
+                let completed = self.error.is_none() && draft.checkout(&self.payments).is_ok();
+                // Un solo Enter: si al agregar el pago la venta queda completa,
+                // se confirma de inmediato sin pedir una segunda confirmación.
+                commit_now = enter && completed;
+                focus_confirm = completed && !commit_now;
+                self.focus_amount = !completed;
                 ui.ctx().request_repaint();
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -197,6 +230,9 @@ impl CheckoutForm {
                 let cancel = ui.add(Button::new("Cancelar").min_size(egui::vec2(96.0, 38.0)));
                 if cancel.clicked() {
                     return CheckoutAction::Cancel;
+                }
+                if commit_now {
+                    return CheckoutAction::Save;
                 }
                 if save.clicked() && (save.clicked_by(egui::PointerButton::Primary) || (!enter && first_enter(ui))) {
                     if draft.checkout(&self.payments).is_err() {
@@ -217,6 +253,9 @@ impl CheckoutForm {
         self.reference.clear();
         self.error = None;
         self.focus_amount = true;
+        // Permite que el total vuelva a rellenarse si se cambia de medio.
+        self.prefilled = false;
+        self.prefilled_intact = false;
     }
 
     fn denominations(&mut self, ui: &mut Ui, width: f32, enabled: bool) {
@@ -228,6 +267,7 @@ impl CheckoutForm {
                     let button = Button::new(RichText::new(denomination.label()).color(classic::BLUE).size(17.0))
                         .min_size(egui::vec2(width, 45.0));
                     if ui.add_enabled(enabled, button).clicked() {
+                        self.take_prefill();
                         let current = if self.amount.is_empty() { Ok(Money::ZERO) } else { money_field(&self.amount) };
                         match current {
                             Ok(current) => {
@@ -251,11 +291,13 @@ impl CheckoutForm {
             .min_size(egui::vec2(if wide { key_width * 2.0 + gap } else { key_width }, 39.0));
         ui.horizontal(|ui| {
             if ui.add(button("CE", true)).on_hover_text("Limpiar importe").clicked() {
+                self.prefilled_intact = false;
                 self.amount.clear();
                 self.error = None;
                 self.focus_amount = true;
             }
             if ui.add(button("⌫", false)).on_hover_text("Borrar último dígito").clicked() {
+                self.take_prefill();
                 self.amount.pop();
                 self.error = None;
                 self.focus_amount = true;
@@ -272,18 +314,31 @@ impl CheckoutForm {
         }
         ui.horizontal(|ui| {
             if ui.add(button("0", true)).clicked() { self.append_digit("0"); }
-            if ui.add(button(",", false)).clicked() && !self.amount.contains(['.', ',']) {
-                if self.amount.is_empty() { self.amount.push('0'); }
-                self.append_digit(",");
+            if ui.add(button(",", false)).clicked() {
+                self.take_prefill();
+                if !self.amount.contains(['.', ',']) {
+                    if self.amount.is_empty() { self.amount.push('0'); }
+                    self.append_digit(",");
+                }
             }
         });
     }
 
     fn append_digit(&mut self, digit: &str) {
+        self.take_prefill();
         if self.amount.len() < 20 {
             self.amount.push_str(digit);
             self.error = None;
             self.focus_amount = true;
+        }
+    }
+
+    /// Si "Recibido" aún tiene el valor rellenado por defecto, lo descarta
+    /// antes de la primera edición manual para que el número lo reemplace.
+    fn take_prefill(&mut self) {
+        if self.prefilled_intact {
+            self.prefilled_intact = false;
+            self.amount.clear();
         }
     }
 
@@ -312,6 +367,17 @@ fn first_enter(ui: &Ui) -> bool {
     ui.input(|i| i.events.iter().any(|event| matches!(event,
         egui::Event::Key { key: Key::Enter, pressed: true, repeat: false, .. }
     )))
+}
+
+/// Selecciona todo el texto del campo para que la próxima tecla lo reemplace.
+fn select_all(ui: &Ui, id: egui::Id, len: usize) {
+    use egui::text::{CCursor, CCursorRange};
+    if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), id) {
+        state.cursor.set_char_range(Some(CCursorRange::two(
+            CCursor::new(0), CCursor::new(len),
+        )));
+        state.store(ui.ctx(), id);
+    }
 }
 
 #[cfg(test)]

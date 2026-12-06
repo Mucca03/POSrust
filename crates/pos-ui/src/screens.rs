@@ -717,7 +717,9 @@ impl App {
                     if let Some(error) = &self.dialog_error { ui.colored_label(ui.visuals().error_fg_color, error); }
                     return ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui.add_sized([76.0, 32.0], Button::new("No")).clicked() { return Intent::Dismiss; }
-                        if ui.add(products::primary("Sí")).clicked() { Intent::Apply } else { Intent::Wait }
+                        let yes = ui.add(products::primary("Sí"));
+                        if std::mem::take(&mut self.focus_dialog) { yes.request_focus(); }
+                        if yes.clicked() || press_once(ui.ctx(), Key::Enter) { Intent::Apply } else { Intent::Wait }
                     }).inner;
                 }
                 Dialog::Change { ticket, total, amount } => {
@@ -748,13 +750,13 @@ impl App {
                         let form_width = ui.available_width() - pad - ui.spacing().item_spacing.x;
                         ui.allocate_ui_with_layout(egui::vec2(form_width, 1.0), Layout::top_down(Align::LEFT), |ui| {
                             ui.label("Importe COP");
-                            ui.scope(|ui| {
+                            let enter = ui.scope(|ui| {
                                 ui.set_width(200.0);
-                                field(ui, "cash-amount", amount, 20, &mut self.focus_dialog);
-                            });
+                                field(ui, "cash-amount", amount, 20, &mut self.focus_dialog)
+                            }).inner;
                             ui.label("Motivo");
                             ui.add(TextEdit::multiline(reason).desired_width(200.0).desired_rows(3).char_limit(100));
-                            save = ui.button("Guardar movimiento").clicked();
+                            save = ui.button("Guardar movimiento").clicked() || enter;
                         });
                         if let Some(key) = classic::keypad(ui, pad, 208.0, false, false, false) {
                             match key {

@@ -176,12 +176,12 @@ fn espacio_abre_cobro_y_signos_actualizan_una_vez_sin_editar_el_escaner() {
     frame(&ctx, &mut app, vec![key(Key::Escape, false), key(Key::Space, true), Event::Text(" ".into())]);
     assert!(matches!(app.dialog, Some(Dialog::Checkout(_))));
     frame(&ctx, &mut app, vec![key(Key::Space, false)]);
+    // "Recibido" llega con el total por defecto; teclear 2000 lo reemplaza y
+    // un solo Enter cobra y muestra las vueltas.
     frame(&ctx, &mut app, vec![Event::Text("2000".into()), key(Key::Enter, true)]);
-    assert!(pos_store::last_sale(&app.conn).unwrap().is_none());
-    frame(&ctx, &mut app, vec![key(Key::Enter, false)]);
-    frame(&ctx, &mut app, vec![key(Key::Enter, true)]);
     let sale = pos_store::last_sale(&app.conn).unwrap().unwrap();
     assert_eq!(sale.change, Money::from_pesos(1000));
+    assert!(matches!(app.dialog, Some(Dialog::Change { .. })));
     frame(&ctx, &mut app, vec![key(Key::Enter, false)]);
     frame(&ctx, &mut app, vec![key(Key::Enter, true)]);
     assert!(app.dialog.is_none());
@@ -295,6 +295,23 @@ fn editar_precio_con_teclado_tactil_no_cambia_el_catalogo() {
 }
 
 #[test]
+fn cobro_con_total_por_defecto_un_solo_enter_y_muestra_vueltas() {
+    let (_dir, ctx, mut app) = fixture();
+    let size = egui::vec2(820.0, 600.0);
+    app.add_product("unit".into()); // total 1000
+    // Abrir el cobro con la barra espaciadora.
+    render(&ctx, &mut app, size, vec![key(Key::Space, true), Event::Text(" ".into())]);
+    render(&ctx, &mut app, size, vec![key(Key::Space, false)]);
+    assert!(matches!(app.dialog, Some(Dialog::Checkout(_))));
+    // Sin teclear nada: un solo Enter cobra con el total por defecto.
+    render(&ctx, &mut app, size, vec![key(Key::Enter, true)]);
+    let sale = pos_store::last_sale(&app.conn).unwrap().unwrap();
+    assert_eq!(sale.total, Money::from_pesos(1000));
+    assert_eq!(sale.change, Money::ZERO);
+    assert!(matches!(app.dialog, Some(Dialog::Change { .. })));
+}
+
+#[test]
 fn renombrar_linea_imprime_el_nombre_nuevo_sin_tocar_el_catalogo() {
     let (_dir, ctx, mut app) = fixture();
     let size = egui::vec2(820.0, 600.0);
@@ -332,6 +349,20 @@ fn confirmacion_eliminar_no_toca_la_venta_hasta_el_si() {
         assert_eq!(app.draft.line_count(), expected);
     }
     assert_eq!(app.conn.query_row("SELECT COUNT(*) FROM lineremoved", [], |r| r.get::<_, i64>(0)).unwrap(), 1);
+}
+
+#[test]
+fn enter_confirma_el_dialogo_de_eliminar_linea() {
+    let (_dir, ctx, mut app) = fixture();
+    let size = egui::vec2(820.0, 600.0);
+    app.add_product("unit".into());
+    render(&ctx, &mut app, size, vec![key(Key::Delete, true)]);
+    render(&ctx, &mut app, size, vec![key(Key::Delete, false)]);
+    assert!(matches!(app.dialog, Some(Dialog::Remove(_))));
+    // Enter equivale a pulsar "Sí" (que tiene el foco por defecto).
+    render(&ctx, &mut app, size, vec![key(Key::Enter, true)]);
+    assert_eq!(app.draft.line_count(), 0);
+    assert!(app.dialog.is_none());
 }
 
 #[test]
