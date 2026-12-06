@@ -12,6 +12,7 @@ pos-core = { path = "../pos-core" }
 pos-store = { path = "../pos-store" }
 pos-hardware = { path = "../pos-hardware" }
 rusqlite = { version = "0.32", features = ["bundled"] }
+rust_decimal.workspace = true
 
 [dev-dependencies]
 tempfile = "3"

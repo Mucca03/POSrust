@@ -2082,6 +2082,7 @@ dependencies = [
  "pos-hardware",
  "pos-store",
  "rusqlite",
+ "rust_decimal",
  "tempfile",
 ]
 

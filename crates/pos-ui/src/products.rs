@@ -1,9 +1,26 @@
 use eframe::egui::{Align, Button, ComboBox, Grid, Layout, ScrollArea, TextEdit, Ui};
 use pos_core::{model::TAX_CATEGORY_SIN_IVA, CategoryId, Product, TaxCategoryId};
 use pos_store::{catalog::normalize_code, create_product, update_product, NewProduct};
+use rust_decimal::Decimal;
 
 use super::*;
 use crate::classic;
+
+/// Porcentaje de ganancia sobre el costo: `(precio − costo) / costo × 100`.
+/// Devuelve `None` si el costo no es positivo (no se puede calcular el margen).
+fn margin_percent(cost: Money, price: Money) -> Option<Decimal> {
+    let cost = cost.as_decimal();
+    if cost <= Decimal::ZERO {
+        return None;
+    }
+    Some(((price.as_decimal() - cost) / cost * Decimal::ONE_HUNDRED)
+        .round_dp(2))
+}
+
+/// Precio de venta resultante de aplicar un porcentaje de ganancia al costo.
+fn price_from_margin(cost: Money, margin: Decimal) -> Money {
+    Money::from_decimal(cost.as_decimal() * (Decimal::ONE + margin / Decimal::ONE_HUNDRED))
+}
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum Comparison {
@@ -240,6 +257,7 @@ struct ProductFields {
     tax: Option<TaxCategoryId>,
     price: String,
     cost: String,
+    margin: String,
     unit: SaleUnit,
     show: bool,
 }
@@ -249,18 +267,19 @@ impl ProductFields {
         Self {
             reference: String::new(), barcode: String::new(), name: String::new(), category,
             tax: catalog.tax(TAX_CATEGORY_SIN_IVA).or_else(|| catalog.taxes.first()).map(|tax| tax.id.clone()),
-            price: String::new(), cost: "0".into(), unit: SaleUnit::Unit, show: true,
+            price: String::new(), cost: "0".into(), margin: String::new(), unit: SaleUnit::Unit, show: true,
         }
     }
 
     fn from_product(product: &Product, catalog: &Catalog) -> Self {
         let gross = if catalog.price_mode == PriceMode::TaxIncluded { product.list_price }
             else { Money::from_decimal(product.list_price.as_decimal() * product.tax_rate.multiplier()) };
+        let margin = margin_percent(product.cost, gross).map(|m| m.normalize().to_string()).unwrap_or_default();
         Self {
             reference: product.reference.clone(), barcode: product.code.clone(), name: product.name.clone(),
             category: product.category_id.clone(), tax: Some(product.tax_category_id.clone()),
-            price: gross.to_plain_string(), cost: product.cost.to_plain_string(), unit: product.unit,
-            show: catalog.in_grid(&product.id),
+            price: gross.to_plain_string(), cost: product.cost.to_plain_string(), margin,
+            unit: product.unit, show: catalog.in_grid(&product.id),
         }
     }
 
@@ -313,18 +332,43 @@ impl ProductFields {
                 }
             });
             ui.end_row();
-            ui.label("Precio con IVA *");
-            ui.add(TextEdit::singleline(&mut self.price).hint_text("COP").desired_width(width).char_limit(20));
+            ui.label("Costo (COP) *");
+            let cost_changed = ui.add(TextEdit::singleline(&mut self.cost).desired_width(width).char_limit(20)).changed();
             ui.end_row();
+
+            ui.label("% de ganancia");
+            let margin_changed = ui.add(TextEdit::singleline(&mut self.margin)
+                .hint_text("p. ej. 20").desired_width(width).char_limit(9)).changed();
+            ui.end_row();
+
+            ui.label("Precio con IVA *");
+            let price_changed = ui.add(TextEdit::singleline(&mut self.price)
+                .hint_text("COP").desired_width(width).char_limit(20)).changed();
+            ui.end_row();
+
+            // Vínculo costo ↔ ganancia ↔ precio. El precio de venta es el valor
+            // final: editar costo o % recalcula el precio; editar el precio
+            // recalcula el %. No está en la BD; se deriva de PRICEBUY y PRICESELL.
+            let cost = money_field(&self.cost).ok();
+            if price_changed {
+                if let (Some(cost), Ok(price)) = (cost, money_field(&self.price)) {
+                    self.margin = margin_percent(cost, price)
+                        .map(|m| m.normalize().to_string()).unwrap_or_default();
+                }
+            } else if (margin_changed || cost_changed) && !self.margin.trim().is_empty() {
+                if let (Some(cost), Ok(margin)) = (cost, Decimal::from_str_exact(self.margin.trim())) {
+                    if cost.is_positive() {
+                        self.price = price_from_margin(cost, margin).to_plain_string();
+                    }
+                }
+            }
+
             ui.label("Precio sin IVA");
             let net = money_field(&self.price).ok().and_then(|price| {
                 let rate = catalog.tax(self.tax.as_ref()?.as_str())?.rate;
                 Some(Money::from_decimal(price.as_decimal() / rate.multiplier()).format_cop_exact())
             });
             ui.label(net.as_deref().unwrap_or("—"));
-            ui.end_row();
-            ui.label("Costo (COP) *");
-            ui.add(TextEdit::singleline(&mut self.cost).desired_width(width).char_limit(20));
             ui.end_row();
             ui.label("Unidad de venta");
             ComboBox::from_id_salt("product-unit").width(170.0)
@@ -469,9 +513,11 @@ impl ProductsForm {
             self.editing = None; // La transacción ya se confirmó.
             app.dialog_error = None;
             app.reload_catalog()?;
-            self.filter = ProductFilter { barcode: product.code, ..Default::default() };
+            // Conserva la búsqueda que tenía el cajero (p. ej. "cepillo") en
+            // lugar de reemplazarla por el código de barras recién guardado.
             self.results = self.filter.results(&app.catalog)?;
-            self.selected = Some(id);
+            self.selected = self.results.iter().find(|p| **p == id).cloned()
+                .or(Some(id));
             self.generation += 1;
             ui.ctx().request_repaint();
         }
@@ -493,6 +539,8 @@ fn product_details(ui: &mut Ui, p: &Product, catalog: &Catalog) {
             ("Nombre", p.name.trim().to_owned()), ("Categoría", category.to_owned()), ("Impuesto", tax.to_owned()),
             ("Precio con IVA", gross.format_cop_exact()), ("Precio sin IVA", net.format_cop_exact()),
             ("Costo (COP)", p.cost.format_cop_exact()),
+            ("% de ganancia", margin_percent(p.cost, gross)
+                .map_or_else(|| "—".to_owned(), |m| format!("{} %", m.normalize()))),
             ("Unidad de venta", if p.unit.is_weighted() { "Kilogramo" } else { "Unidad" }.into()),
             ("Catálogo", if catalog.in_grid(&p.id) { "Visible en ventas" } else { "Oculto en ventas" }.into()),
         ] {
